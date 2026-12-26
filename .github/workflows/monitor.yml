@@ -2,12 +2,17 @@ name: Monitor de subdominios
 
 on:
   schedule:
-    # Cada 5 minutos (mínimo permitido por GitHub Actions)
-    - cron: '*/5 * * * *'
+    # Cada 15 minutos (UTC)
+    - cron: '*/15 * * * *'
   workflow_dispatch:  # Permite ejecutarlo manualmente desde la pestaña Actions
 
 permissions:
-  contents: write  # Necesario para commitear known_subdomains.txt
+  contents: write
+
+# Evita que dos ejecuciones simultáneas choquen al hacer git push
+concurrency:
+  group: monitor-subdominios
+  cancel-in-progress: false
 
 jobs:
   monitor:
@@ -22,7 +27,7 @@ jobs:
           python-version: '3.11'
 
       - name: Instalar dependencias
-        run: pip install requests
+        run: pip install -r requirements.txt
 
       - name: Ejecutar script de monitoreo
         env:
@@ -38,4 +43,8 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add known_subdomains.txt
-          git diff --cached --quiet || (git commit -m "chore: actualizar línea base de subdominios" && git push)
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: actualizar línea base de subdominios"
+            git pull --rebase origin main
+            git push
+          fi
